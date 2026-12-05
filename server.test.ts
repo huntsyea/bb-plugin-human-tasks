@@ -424,6 +424,12 @@ describe("relations", () => {
     expect(task!.bot).toBeNull();
     expect(task!.project?.name).toBe("Acme Web");
   });
+
+  it("names a thread with no title the way bb does, rather than leaving it blank", async () => {
+    const { create, list } = await setup({ thr_untitled: live("thr_untitled", { title: null, titleFallback: null }) });
+    await create("thr_untitled");
+    expect((await list())[0]!.thread?.title).toBe("Thread thr_unti");
+  });
 });
 
 describe("boundaries between threads and projects", () => {

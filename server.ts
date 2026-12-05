@@ -12,6 +12,8 @@ import {
   cliCommand,
   defineCli,
   defineRpcContract,
+  experimental_sliceUtf16Head,
+  experimental_threadDisplayTitle,
   type BbPluginApi,
 } from "@get-bb/plugin-sdk";
 import { z } from "zod";
@@ -693,14 +695,17 @@ export default async function plugin(bb: BbPluginApi) {
     return null;
   }
 
-  /** Live title and state of a thread, cached briefly per thread. */
+  /**
+   * Live title and state of a thread, cached briefly per thread. The title is
+   * bb's own display title, so an untitled thread still reads as one.
+   */
   const threadCache = new Map<string, { at: number; value: Promise<{ title: string | null; state: ThreadState }> }>();
   function threadInfo(threadId: string): Promise<{ title: string | null; state: ThreadState }> {
     const hit = threadCache.get(threadId);
     if (hit && Date.now() - hit.at < 15_000) return hit.value;
     const value = bb.sdk.threads.get({ threadId }).then(
       (thread) => ({
-        title: thread.title ?? thread.titleFallback ?? null,
+        title: experimental_threadDisplayTitle({ id: thread.id, title: thread.title, titleFallback: thread.titleFallback }),
         state: (thread.deletedAt !== null ? "deleted" : thread.archivedAt !== null ? "archived" : "live") as ThreadState,
       }),
       // A thread the server no longer returns is gone for our purposes.
@@ -861,7 +866,7 @@ export default async function plugin(bb: BbPluginApi) {
       } catch (error) {
         bb.log.warn(`notify failed for task ${todo.id}: ${String(error)}`);
         requester = "failed";
-        detail = `Could not tell the thread: ${String(error)}`.slice(0, 300);
+        detail = experimental_sliceUtf16Head(`Could not tell the thread: ${String(error)}`, 300);
       }
     }
 
