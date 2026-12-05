@@ -1,24 +1,11 @@
-// App-wide alerts: a count badge on the navigation icon, plus a toast (or a
-// system notification while bb is in the background) when a task arrives.
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
+// App-wide alerts: the navigation badge's count, plus a toast (or a system
+// notification while bb is in the background) when a task arrives.
+import { useCallback, useEffect, useState } from "react";
+import type { ExperimentalBadge } from "@get-bb/plugin-sdk/app";
 import { useBbNavigate, useRealtime, useRpc, useSettings } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import type { rpcContract, TaskCreatedSignal, TaskEventSignal, TodosChangedSignal } from "../server";
 import { useDebounced } from "./use-tasks";
-
-let counts = { open: 0, blocking: 0 };
-const listeners = new Set<() => void>();
-function publish(next: typeof counts) {
-  if (next.open === counts.open && next.blocking === counts.blocking) return;
-  counts = next;
-  for (const listener of listeners) listener();
-}
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-const snapshot = () => counts;
 
 const HAND_PATHS = [
   "M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2",
@@ -27,74 +14,50 @@ const HAND_PATHS = [
   "M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
 ];
 
-// Registered icons render outside the plugin's CSS scope, so styles are inline.
-const BADGE: CSSProperties = {
-  position: "absolute",
-  top: -5,
-  right: -7,
-  boxSizing: "border-box",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 15,
-  height: 15,
-  padding: "0 4px 1px",
-  borderRadius: 8,
-  fontSize: 9,
-  fontWeight: 600,
-  lineHeight: 1,
-};
-
-/** The navigation icon: a raised hand with the number of open tasks. */
+/** The navigation icon: a raised hand. The count is the nav badge below. */
 export function NavIcon({ className }: { className?: string }) {
-  const { open, blocking } = useSyncExternalStore(subscribe, snapshot, snapshot);
-  const label = open === 0 ? "No human tasks" : `${open} human ${open === 1 ? "task" : "tasks"}${blocking ? `, ${blocking} blocking` : ""}`;
   return (
-    <span className={className} style={{ position: "relative", display: "inline-flex" }} title={label}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ width: "100%", height: "100%" }} aria-hidden="true">
-        {HAND_PATHS.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </svg>
-      {open > 0 ? (
-        <span
-          style={{
-            ...BADGE,
-            background: blocking > 0 ? "var(--destructive)" : "var(--foreground)",
-            color: blocking > 0 ? "var(--destructive-foreground, white)" : "var(--background)",
-          }}
-        >
-          {open > 99 ? "99+" : open}
-        </span>
-      ) : null}
-    </span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} style={{ width: "100%", height: "100%" }} aria-hidden="true">
+      {HAND_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
   );
 }
 
-/** Mounted once per window: feeds the badge and announces new tasks. */
-export function AlertsController() {
+/** The panel's navigation badge: how many tasks are open, and whether any blocks an agent. */
+export function useTaskBadge(): ExperimentalBadge | null {
   const rpc = useRpc<typeof rpcContract>();
-  const navigate = useBbNavigate();
-  const { values } = useSettings();
-  const systemNotifications = values?.systemNotifications !== false;
-
+  const [counts, setCounts] = useState<{ open: number; blocking: number } | null>(null);
   const refresh = useCallback(() => {
     rpc.call("todos_summary").then(
-      (summary) => publish({ open: summary.open, blocking: summary.blocking }),
-      () => undefined,
+      (summary) => setCounts({ open: summary.open, blocking: summary.blocking }),
+      () => setCounts(null),
     );
   }, [rpc]);
   useEffect(() => {
     refresh();
-    return () => publish({ open: 0, blocking: 0 });
   }, [refresh]);
   // The change signal carries the counts; fetch only when it doesn't (older servers).
   const refreshLater = useDebounced(refresh);
   useRealtime("todos-changed", (payload: unknown) => {
     const signal = payload as Partial<TodosChangedSignal> | null;
-    if (typeof signal?.open === "number" && typeof signal.blocking === "number") publish({ open: signal.open, blocking: signal.blocking });
+    if (typeof signal?.open === "number" && typeof signal.blocking === "number") setCounts({ open: signal.open, blocking: signal.blocking });
     else refreshLater();
   });
+  if (counts === null || counts.open === 0) return null;
+  return {
+    count: counts.open,
+    tone: counts.blocking > 0 ? "critical" : "neutral",
+    label: `${counts.open} human ${counts.open === 1 ? "task" : "tasks"}${counts.blocking > 0 ? `, ${counts.blocking} blocking` : ""}`,
+  };
+}
+
+/** Mounted once per window: announces new tasks and their events. */
+export function AlertsController() {
+  const navigate = useBbNavigate();
+  const { values } = useSettings();
+  const systemNotifications = values?.systemNotifications !== false;
 
   useRealtime("task-created", (payload: unknown) => {
     const task = payload as TaskCreatedSignal;

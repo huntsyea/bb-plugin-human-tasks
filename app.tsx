@@ -1,8 +1,8 @@
 // bb-plugin-human-tasks — frontend entry. Registers the Human tasks page, the
-// badge icon and alerts, the home screen section, the thread banner, and the
-// in-thread form for blocking tasks.
+// nav icon and its badge, the alerts overlay, the home screen section, the
+// thread banner, and the in-thread form for blocking tasks.
 import { definePluginApp, experimental_lazy } from "@get-bb/plugin-sdk/app";
-import { AlertsController, NavIcon } from "./ui/alerts";
+import { AlertsController, NavIcon, useTaskBadge } from "./ui/alerts";
 import { HomepageSection } from "./ui/homepage";
 import { TaskForm } from "./ui/task-form";
 import { ThreadBanner } from "./ui/thread-banner";
@@ -12,7 +12,7 @@ import { ThreadBanner } from "./ui/thread-banner";
 const TasksPage = experimental_lazy(() => import("./ui/page").then((module) => ({ default: module.TasksPage })));
 
 export default definePluginApp((app) => {
-  // The navigation icon carries a live count, so it is the one icon registered with bb.
+  // The nav icon is the one icon registered with bb; its count is the panel badge.
   app.experimental_icons.register({ name: "human-tasks/nav", component: NavIcon });
   app.slots.experimental_appOverlay({ id: "alerts", component: AlertsController });
   app.slots.navPanel({
@@ -21,6 +21,7 @@ export default definePluginApp((app) => {
     icon: "human-tasks/nav",
     path: "tasks",
     component: TasksPage,
+    experimental_useBadge: useTaskBadge,
   });
   app.slots.homepageSection({ id: "waiting", title: "Waiting on you", component: HomepageSection });
   app.slots.pendingInteraction({ id: "task", component: TaskForm });
