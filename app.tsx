@@ -1,12 +1,15 @@
 // bb-plugin-human-tasks — frontend entry. Registers the Human tasks page, the
 // badge icon and alerts, the home screen section, the thread banner, and the
 // in-thread form for blocking tasks.
-import { definePluginApp } from "@get-bb/plugin-sdk/app";
+import { definePluginApp, experimental_lazy } from "@get-bb/plugin-sdk/app";
 import { AlertsController, NavIcon } from "./ui/alerts";
 import { HomepageSection } from "./ui/homepage";
-import { TasksPage } from "./ui/page";
 import { TaskForm } from "./ui/task-form";
 import { ThreadBanner } from "./ui/thread-banner";
+
+// The page (List, Board, filters, cards) is the biggest surface and is never on
+// screen at startup, so its code loads in its own chunk.
+const TasksPage = experimental_lazy(() => import("./ui/page").then((module) => ({ default: module.TasksPage })));
 
 export default definePluginApp((app) => {
   // The navigation icon carries a live count, so it is the one icon registered with bb.
