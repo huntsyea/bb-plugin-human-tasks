@@ -5,7 +5,7 @@
 // card on a phone.
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Markdown, useBbNavigate } from "@get-bb/plugin-sdk/app";
+import { Markdown, experimental_copyToClipboard, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import type { TodoView } from "../server";
 import { Button } from "@/components/ui/button";
@@ -108,10 +108,10 @@ export function TaskCard({ task, focused }: { task: TodoView; focused: boolean }
   };
 
   const copy = () => {
-    void navigator.clipboard?.writeText(task.instructions).then(
-      () => toast.success("Instructions copied."),
-      () => toast.error("Couldn't copy."),
-    );
+    void experimental_copyToClipboard({ text: task.instructions }).then((copied) => {
+      if (copied) toast.success("Instructions copied.");
+      else toast.error("Couldn't copy.");
+    });
   };
 
   const menu = (
