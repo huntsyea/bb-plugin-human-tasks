@@ -1,14 +1,10 @@
 // Every task mutation goes through here: one place for errors, toasts, and the
 // read-only example mode.
 import { useCallback, useState } from "react";
-import { useRpc } from "@get-bb/plugin-sdk/app";
+import { experimental_showErrorToast, useRpc } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import type { rpcContract, Todo, TodoStatus } from "../server";
 import { usePreview } from "./preview";
-
-function message(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 function finishToast(task: Todo, verb: string) {
   if (task.notifyResult === "notified") toast.success(`${verb}. ${task.notifyDetail ?? "The agent was told"}.`);
@@ -31,8 +27,8 @@ export function useTaskActions(id: string) {
       setBusy(true);
       try {
         return await work();
-      } catch (cause) {
-        toast.error(message(cause));
+      } catch (error) {
+        experimental_showErrorToast({ error, fallbackMessage: "That change didn't go through" });
         return null;
       } finally {
         setBusy(false);
