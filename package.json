@@ -25,7 +25,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "check": "npm run typecheck && npm test",
+    "check": "npm run typecheck && npm test && bb plugin types --check",
     "build": "bb plugin build"
   },
   "bb": {

@@ -7,10 +7,26 @@ The `upstream` remote is fetch-only (push is disabled). Take upstream updates wi
 - **Base:** upstream `main` at `0a0975f` (one commit past tag `v0.1.1`).
 - **Local checkout:** `/Users/huntsyea/Dev/bb-plugins/bb-plugin-human-tasks`.
 - **Installed in BB from this fork:** `2026-10-26` (Warden). `bb plugin list` shows the source under this folder.
-- **Build:** npm (`package-lock.json`); `npm run build` runs `bb plugin build` → `dist/` (git-ignored). Engines: bb `>=0.46`, Plugin SDK `>=0.6.49`. `better-sqlite3` is a transitive dev dep, not used by the built server bundle.
+- **Build:** npm (`package-lock.json`); `npm run build` runs `bb plugin build` → `dist/` (git-ignored). Engines: bb `>=0.51.0`, Plugin SDK `>=0.6.216`. `better-sqlite3` is a transitive dev dep, not used by the built server bundle.
 - **Adds:** a `bb human-tasks` CLI (`list`, `show`, `add`), an in-thread app surface, and two internal schedules (`prune` nightly, `resurface` every minute).
 
 ## Our changes
+
+### Plugin SDK 0.6.216 (BBP-83, branch `sync/BBP-83`)
+
+Repinned to the SDK the running bb ships: `@get-bb/plugin-sdk` 0.6.49 → 0.6.216 (kept a devDependency, as on `main`: bb shims `@get-bb/plugin-sdk/app` and the pinned packages at runtime, so the built bundles pull in no production SDK tree), the type-only packages bb pins alongside it (`@pierre/diffs` `~1.2.12`, the Radix packages, `tailwind-merge` `^3.7.0`), and engines raised to bb `>=0.51.0` and Plugin SDK `>=0.6.216`. `npm run check` now runs typecheck, the tests and `bb plugin types --check`.
+
+The new declarations needed no source or test fix: this plugin uses none of the removed tab, panel, thread-header, message-action, git-read, goal or path APIs, and the testing harness (`createFakePluginHost`, `makeThreadResponse`, `loadPluginApp`, `renderSlot`) kept its shape. No stored data, setting, tool name, RPC or CLI change.
+
+Adoptions, each replacing code we wrote by hand:
+
+- `app.tsx`: the page is registered through `experimental_lazy(() => import("./ui/page"))`, so the List, Board, filters and cards load in their own chunk instead of the startup bundle (`dist/app.js` 106 KB → 7 KB, plus `chunks/page-*.js`). The home section, in-thread form and composer banner stay eager: they can be on screen at startup, and a composer banner is not a slot bb resolves as lazy.
+- `app.tsx`, `ui/alerts.tsx`: the nav count is the panel's `experimental_useBadge` (`useTaskBadge` returns `{ count: open, tone: blocking > 0 ? "critical" : "neutral", label }`) instead of a module-level store, `useSyncExternalStore` and a hand-positioned badge `<span>` over the icon. `NavIcon` is now only the hand glyph; `AlertsController` keeps the toasts and system notifications and no longer publishes counts.
+- `ui/actions.ts`: a failed mutation calls `experimental_showErrorToast({ error, fallbackMessage: "That change didn't go through" })` instead of `toast.error(message(cause))`, so bb supplies the title, the description and the lifecycle wording, and stays quiet for an `AbortError`. The local `message()` helper is gone.
+- `ui/task-card.tsx`: Copy uses `experimental_copyToClipboard({ text: task.instructions })` instead of `navigator.clipboard?.writeText`.
+- `server.ts`: a task's thread title comes from `experimental_threadDisplayTitle({ id, title, titleFallback })` instead of `thread.title ?? thread.titleFallback`, so an untitled thread reads the way bb names it; the notify-failure detail is cut with `experimental_sliceUtf16Head(..., 300)` so an emoji at the cut is dropped whole. New test in `server.test.ts`: "names a thread with no title the way bb does".
+
+Visible changes: the nav badge is bb's own (a count, `9+` on the rail, `99+` in lists, a dot on More, and the count in the tooltip and accessible name) instead of our drawn pill; a failed change shows bb's two-line error toast; an untitled requesting thread shows "Thread <id>" instead of "Agent thread" in the thread chip. Tasks, forms, notifications, settings and stored data behave as before.
 
 ### List and Board views, mobile first (BBP-59, branch `sync/BBP-59`)
 
