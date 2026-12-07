@@ -1,6 +1,6 @@
 // App-wide alerts: the navigation badge's count, plus a toast (or a system
 // notification while bb is in the background) when a task arrives.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExperimentalBadge } from "@get-bb/plugin-sdk/app";
 import { useBbNavigate, useRealtime, useRpc, useSettings } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
@@ -17,7 +17,7 @@ const HAND_PATHS = [
 /** The navigation icon: a raised hand. The count is the nav badge below. */
 export function NavIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} style={{ width: "100%", height: "100%" }} aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
       {HAND_PATHS.map((d) => (
         <path key={d} d={d} />
       ))}
@@ -29,10 +29,18 @@ export function NavIcon({ className }: { className?: string }) {
 export function useTaskBadge(): ExperimentalBadge | null {
   const rpc = useRpc<typeof rpcContract>();
   const [counts, setCounts] = useState<{ open: number; blocking: number } | null>(null);
+  // Every summary request takes a number, and a count that arrives over realtime
+  // bumps it too, so a slower request can't overwrite a fresher count.
+  const latestRequest = useRef(0);
   const refresh = useCallback(() => {
+    const request = ++latestRequest.current;
     rpc.call("todos_summary").then(
-      (summary) => setCounts({ open: summary.open, blocking: summary.blocking }),
-      () => setCounts(null),
+      (summary) => {
+        if (request !== latestRequest.current) return;
+        setCounts({ open: summary.open, blocking: summary.blocking });
+      },
+      // A failed refresh keeps the last good count instead of clearing the badge.
+      () => undefined,
     );
   }, [rpc]);
   useEffect(() => {
@@ -42,8 +50,10 @@ export function useTaskBadge(): ExperimentalBadge | null {
   const refreshLater = useDebounced(refresh);
   useRealtime("todos-changed", (payload: unknown) => {
     const signal = payload as Partial<TodosChangedSignal> | null;
-    if (typeof signal?.open === "number" && typeof signal.blocking === "number") setCounts({ open: signal.open, blocking: signal.blocking });
-    else refreshLater();
+    if (typeof signal?.open === "number" && typeof signal.blocking === "number") {
+      latestRequest.current += 1;
+      setCounts({ open: signal.open, blocking: signal.blocking });
+    } else refreshLater();
   });
   if (counts === null || counts.open === 0) return null;
   return {
