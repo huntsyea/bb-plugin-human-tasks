@@ -13,7 +13,6 @@ import {
   defineCli,
   defineRpcContract,
   experimental_sliceUtf16Head,
-  experimental_threadDisplayTitle,
   type BbPluginApi,
 } from "@get-bb/plugin-sdk";
 import { z } from "zod";
@@ -696,8 +695,9 @@ export default async function plugin(bb: BbPluginApi) {
   }
 
   /**
-   * Live title and state of a thread, cached briefly per thread. The title is
-   * bb's own display title, so an untitled thread still reads as one.
+   * Live title and state of a thread, cached briefly per thread. A null title
+   * means the thread has none right now; the caller falls back to the title
+   * saved with the task.
    */
   const threadCache = new Map<string, { at: number; value: Promise<{ title: string | null; state: ThreadState }> }>();
   function threadInfo(threadId: string): Promise<{ title: string | null; state: ThreadState }> {
@@ -705,7 +705,7 @@ export default async function plugin(bb: BbPluginApi) {
     if (hit && Date.now() - hit.at < 15_000) return hit.value;
     const value = bb.sdk.threads.get({ threadId }).then(
       (thread) => ({
-        title: experimental_threadDisplayTitle({ id: thread.id, title: thread.title, titleFallback: thread.titleFallback }),
+        title: thread.title ?? thread.titleFallback,
         state: (thread.deletedAt !== null ? "deleted" : thread.archivedAt !== null ? "archived" : "live") as ThreadState,
       }),
       // A thread the server no longer returns is gone for our purposes.

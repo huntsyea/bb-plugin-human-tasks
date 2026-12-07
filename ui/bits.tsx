@@ -1,7 +1,7 @@
 // Small presentational pieces shared by the page, the home section, and the
 // in-thread form.
 import type { ReactNode } from "react";
-import { useBbNavigate } from "@get-bb/plugin-sdk/app";
+import { experimental_threadDisplayTitle, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import type { TaskKind, TodoView } from "../server";
 import { Icon } from "@/components/ui/icon";
 import { HANDOFF_METHOD_LABEL, HEX_COLOR, KIND_META, dueInfo, formatWhen, isFinished, isSnoozed, timeAgo } from "@/lib/tasks";
@@ -133,6 +133,9 @@ export function Relations({ task, showAge = true, children }: { task: TodoView; 
   // Only a thread known to be live gets a link; finished tasks don't look their thread up.
   const live = task.thread !== null && task.thread.state === "live" && !preview;
   const botThreadId = task.bot?.mainThreadId ?? (live ? task.thread!.id : null);
+  // The server sends the live title, else the one saved with the task; bb's
+  // display title is the last resort, so the chip always names its thread.
+  const threadTitle = task.thread === null ? null : experimental_threadDisplayTitle({ id: task.thread.id, title: task.thread.title, titleFallback: null });
   return (
     <div className="-ml-1 flex min-w-0 flex-wrap items-center gap-x-0.5 text-xs text-muted-foreground">
       {children}
@@ -161,7 +164,7 @@ export function Relations({ task, showAge = true, children }: { task: TodoView; 
           onClick={live ? () => navigate.toThread(task.thread!.id, { split: true }) : undefined}
         >
           <Icon name="human-tasks/message" className="size-3.5 shrink-0" />
-          <span className="truncate">{task.thread.title ?? "Agent thread"}</span>
+          <span className="truncate">{threadTitle}</span>
           {task.thread.state === "archived" ? <span className="shrink-0 italic">(archived)</span> : null}
         </Chip>
       ) : task.thread ? (

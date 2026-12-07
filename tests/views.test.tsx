@@ -544,6 +544,12 @@ describe("List rows on a desktop (BBP-64)", () => {
     expect(row.getByRole("button", { name: "Mark done" })).toBeTruthy();
   });
 
+  it("names a thread with no live or saved title the way bb does, as the last resort", async () => {
+    await renderPage([task({ title: "Untitled ask", thread: { id: "thr_untitled", title: null, state: "live" } })]);
+    unfold("Untitled ask");
+    expect(cardOf("Untitled ask").getByText("Thread thr_unti")).toBeTruthy();
+  });
+
   it("carry their counts in the group headings and the To do scope", async () => {
     await renderPage([task({ title: "Blocker one", blocking: true }), task({ title: "Plain one" }), task({ title: "Other one" })]);
     expect(screen.getByRole("heading", { name: /^Blocking an agent\s*1/ })).toBeTruthy();

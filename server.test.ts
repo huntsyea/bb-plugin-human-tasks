@@ -425,10 +425,16 @@ describe("relations", () => {
     expect(task!.project?.name).toBe("Acme Web");
   });
 
-  it("names a thread with no title the way bb does, rather than leaving it blank", async () => {
-    const { create, list } = await setup({ thr_untitled: live("thr_untitled", { title: null, titleFallback: null }) });
-    await create("thr_untitled");
-    expect((await list())[0]!.thread?.title).toBe("Thread thr_unti");
+  it("keeps the title saved with the task when the live thread has none, and never invents one", async () => {
+    const thread = live("thr_renamed", { title: "Set up billing" });
+    const { create, list } = await setup({ thr_renamed: thread, thr_untitled: live("thr_untitled", { title: null, titleFallback: null }) });
+    await create("thr_renamed");
+    await create("thr_untitled", { title: "Invite the bot to the repo" });
+    // The live title goes away after the task was created.
+    Object.assign(thread, { title: null, titleFallback: null });
+    const titles = Object.fromEntries((await list()).map((t) => [t.sourceThreadId, t.thread?.title]));
+    expect(titles.thr_renamed).toBe("Set up billing");
+    expect(titles.thr_untitled).toBeNull();
   });
 });
 
