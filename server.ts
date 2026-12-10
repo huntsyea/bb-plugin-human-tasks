@@ -1300,6 +1300,7 @@ export default async function plugin(bb: BbPluginApi) {
       "instead of only asking in chat or writing a .md file. Say exactly what you would need to do it yourself in " +
       "`agent_needs`. Then tell the user in one line and continue or end the turn; do not poll.",
     presentation: { label: { pending: "Handing a task to you", completed: "Handed a task to you" } },
+    experimental_alwaysListed: true,
     parameters: z.object({
       title: titleInput.describe("Short imperative title, e.g. 'Create a restricted Stripe API key'"),
       instructions: instructionsInput.describe("Markdown steps: where (main URL first, as a link), what to do, what to send back."),
