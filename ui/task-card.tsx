@@ -282,7 +282,7 @@ export function TaskCard({ task, focused, underProject = false }: { task: TodoVi
             {title}
             <span className="ml-auto flex shrink-0 items-center gap-3">
               {folded ? <KeyChip task={task} /> : null}
-              {compact || !folded ? null : <RowMeta task={task} aligned hideProject={underProject} className={underProject ? "w-16" : "w-40"} />}
+              {compact || !folded ? null : <RowMeta task={task} aligned hideProject={underProject} className={underProject ? "w-24" : "w-40"} />}
             </span>
           </button>
           {compact ? null : menu}
