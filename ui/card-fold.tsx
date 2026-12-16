@@ -66,7 +66,7 @@ export function shortAge(task: TodoView): string {
 }
 
 /** Where a task came from, quietly: the bot's color, the project, and its age. */
-export function RowMeta({ task, aligned, className }: { task: TodoView; /** Keep the dot's slot without a bot, so project names line up down the List. */ aligned?: boolean; className?: string }) {
+export function RowMeta({ task, aligned, hideProject, className }: { task: TodoView; /** Keep the dot's slot without a bot, so project names line up down the List. */ aligned?: boolean; /** The heading above already names it. */ hideProject?: boolean; className?: string }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5 text-xs text-subtle-foreground", className)}>
       {task.bot || aligned ? (
@@ -77,7 +77,7 @@ export function RowMeta({ task, aligned, className }: { task: TodoView; /** Keep
           style={task.bot?.color && HEX_COLOR.test(task.bot.color) ? { backgroundColor: task.bot.color } : undefined}
         />
       ) : null}
-      {task.project ? <span className="min-w-0 truncate">{task.project.name}</span> : null}
+      {task.project && !hideProject ? <span className="min-w-0 truncate">{task.project.name}</span> : null}
       <span className="ml-auto shrink-0 pl-1.5 tabular-nums">{shortAge(task)}</span>
     </span>
   );

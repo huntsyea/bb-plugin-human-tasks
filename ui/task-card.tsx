@@ -43,7 +43,7 @@ function Callout({ tone, icon, children }: { tone: "danger" | "accent" | "neutra
   );
 }
 
-export function TaskCard({ task, focused }: { task: TodoView; focused: boolean }) {
+export function TaskCard({ task, focused, underProject = false }: { task: TodoView; focused: boolean; /** Its List heading names the project, so the row does not. */ underProject?: boolean }) {
   const navigate = useBbNavigate();
   const preview = usePreview();
   const actions = useTaskActions(task.id);
@@ -282,7 +282,7 @@ export function TaskCard({ task, focused }: { task: TodoView; focused: boolean }
             {title}
             <span className="ml-auto flex shrink-0 items-center gap-3">
               {folded ? <KeyChip task={task} /> : null}
-              {compact || !folded ? null : <RowMeta task={task} aligned className="w-40" />}
+              {compact || !folded ? null : <RowMeta task={task} aligned hideProject={underProject} className={underProject ? "w-16" : "w-40"} />}
             </span>
           </button>
           {compact ? null : menu}

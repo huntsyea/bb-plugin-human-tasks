@@ -1,5 +1,5 @@
-// The Human tasks page: what is waiting on you, as a List grouped by urgency or
-// a Board by status, with filters by project, bot, and kind. `/tasks/example`
+// The Human tasks page: what is waiting on you, as a List grouped by urgency,
+// then by project, or a Board by status, with filters by project, bot, and kind. `/tasks/example`
 // renders made-up tasks.
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -8,7 +8,7 @@ import type { TaskKind, TodoView } from "../server";
 import { KINDS } from "@/lib/model";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { KIND_META, isFinished, isSnoozed } from "@/lib/tasks";
+import { KIND_META, byProject, isFinished, isSnoozed } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 import { Badge, EmptyState } from "./bits";
 import { Board } from "./board";
@@ -49,6 +49,8 @@ function Group({
 }) {
   const [open, setOpen] = useState(!collapsible || tasks.some((task) => task.id === focusId));
   if (tasks.length === 0) return null;
+  const projects = byProject(tasks);
+  const named = projects.length > 1;
   return (
     <section className="space-y-2">
       <h2 data-jump={jumpId} tabIndex={jumpId ? -1 : undefined} className="flex min-w-0 scroll-mt-4 items-center gap-2 px-1 text-sm font-medium text-foreground focus:outline-none">
@@ -65,11 +67,25 @@ function Group({
         {hint ? <span className="hidden truncate text-xs font-normal text-subtle-foreground sm:inline">{hint}</span> : null}
       </h2>
       {open ? (
-        <ul className="divide-y divide-border-hairline rounded-lg border border-border bg-card">
-          {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} focused={task.id === focusId} />
+        // One project needs no headings. The markup is the same either way, so a card keeps its
+        // half-typed note when another project's last task leaves.
+        <div className="divide-y divide-border-hairline rounded-lg border border-border bg-card">
+          {projects.map((entry) => (
+            <div key={entry.id ?? NONE} className="first:rounded-t-[inherit] last:rounded-b-[inherit]">
+              {named ? (
+                <h3 className="flex min-w-0 items-center gap-2 rounded-t-[inherit] border-b border-border-hairline bg-surface-recessed px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  <span className="truncate">{entry.name}</span>
+                  <span className="font-normal tabular-nums text-subtle-foreground">{entry.tasks.length}</span>
+                </h3>
+              ) : null}
+              <ul className={cn("divide-y divide-border-hairline rounded-b-[inherit]", !named && "rounded-t-[inherit]")}>
+                {entry.tasks.map((task) => (
+                  <TaskCard key={task.id} task={task} focused={task.id === focusId} underProject={named} />
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
       ) : null}
     </section>
   );

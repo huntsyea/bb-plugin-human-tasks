@@ -495,6 +495,39 @@ describe("filters", () => {
   });
 });
 
+describe("projects in the List", () => {
+  const web = { id: "proj_web", name: "Web" };
+  const ops = { id: "proj_ops", name: "Ops" };
+  const headings = () => screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+
+  it("group each urgency group's tasks, in the order the tasks came", async () => {
+    await renderPage([
+      task({ title: "Ops blocker", project: ops, blocking: true }),
+      task({ title: "Web one", project: web }),
+      task({ title: "Ops one", project: ops }),
+      task({ title: "Loose one", project: null }),
+      task({ title: "Web two", project: web }),
+    ]);
+    // "Blocking an agent" has one project, so only "Waiting on you" names its projects.
+    expect(headings()).toEqual(["Web2", "Ops1", "No project1"]);
+    const lists = screen.getAllByRole("list").map((list) => within(list).getAllByRole("listitem").map((row) => within(row).getAllByRole("checkbox")[0]!.getAttribute("aria-label")));
+    expect(lists).toEqual([['Mark "Ops blocker" done'], ['Mark "Web one" done', 'Mark "Web two" done'], ['Mark "Ops one" done'], ['Mark "Loose one" done']]);
+    // The heading names the project, so its rows don't repeat it.
+    expect(screen.getAllByText("Web")).toHaveLength(1);
+  });
+
+  it("keep an opened card and its half-typed note when the other projects leave", async () => {
+    await renderPage([task({ title: "Web one", project: web }), task({ title: "Ops one", project: ops })]);
+    fireEvent.click(screen.getByText("Ops one"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "half a note" } });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Filter" }), { key: "Enter" });
+    fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitemcheckbox", { name: /^Ops/ }));
+    await waitFor(() => expect(screen.queryByText("Web one")).toBeNull());
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    expect(screen.getByDisplayValue("half a note")).toBeTruthy();
+  });
+});
+
 describe("status moves off the card face (BBP-64)", () => {
   it("keep a folded Board card to its title and meta, and show the moves once unfolded", async () => {
     const todos = [task({ title: "Open one", blocking: true })];

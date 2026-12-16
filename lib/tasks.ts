@@ -1,6 +1,6 @@
 // Shared frontend helpers for Human tasks: kind metadata, time formatting,
 // and the secret detector that keeps credentials out of notes.
-import type { HandoffMethod, TaskKind, TodoStatus } from "../server";
+import type { HandoffMethod, TaskKind, TodoStatus, TodoView } from "../server";
 
 export const KIND_META: Record<TaskKind, { label: string; icon: string; description: string }> = {
   access: { label: "Access", icon: "human-tasks/key", description: "Credentials, permissions, invites" },
@@ -21,6 +21,18 @@ export const STATUS_LABEL: Record<TodoStatus, string> = {
 
 export function isFinished(task: { status: TodoStatus }): boolean {
   return task.status === "done" || task.status === "dismissed";
+}
+
+/** Tasks split by project. Projects and their tasks both keep the order the tasks came in. */
+export function byProject(tasks: TodoView[]): { id: string | null; name: string; tasks: TodoView[] }[] {
+  const groups = new Map<string | null, { id: string | null; name: string; tasks: TodoView[] }>();
+  for (const task of tasks) {
+    const id = task.project?.id ?? null;
+    const group = groups.get(id);
+    if (group) group.tasks.push(task);
+    else groups.set(id, { id, name: task.project?.name ?? "No project", tasks: [task] });
+  }
+  return [...groups.values()];
 }
 
 export function timeAgo(ms: number): string {

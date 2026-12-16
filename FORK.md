@@ -12,6 +12,13 @@ The `upstream` remote is fetch-only (push is disabled). Take upstream updates wi
 
 ## Our changes
 
+### The List groups by project
+
+Inside each List group (Blocking an agent, Waiting on you, The agent is on it, Snoozed, Finished), tasks sit under a heading per project with its count. Projects and tasks keep the server's order, so the project with the most pressing task comes first. A group with one project has no project heading, and its rows name the project as before; under a heading the row drops it. The markup is the same either way, so a card keeps its half-typed note when the headings come or go. The Board, the home section and stored data are unchanged.
+
+- **Upstream-owned files touched:** `ui/page.tsx` (`Group`), `ui/task-card.tsx` (`underProject`), `lib/tasks.ts` (`byProject`). Fork-owned: `ui/card-fold.tsx` (`hideProject`).
+- **Tests:** `tests/views.test.tsx` "projects in the List".
+
 ### Plugin SDK 0.6.216 (BBP-83, branch `sync/BBP-83`)
 
 Repinned to the SDK the running bb ships: `@get-bb/plugin-sdk` 0.6.49 → 0.6.216 (kept a devDependency, as on `main`: bb shims `@get-bb/plugin-sdk/app` and the pinned packages at runtime, so the built bundles pull in no production SDK tree), the type-only packages bb pins alongside it (`@pierre/diffs` `~1.2.12`, the Radix packages, `tailwind-merge` `^3.7.0`), and engines raised to bb `>=0.51.0` and Plugin SDK `>=0.6.216`. `npm run check` now runs typecheck, the tests and `bb plugin types --check`.
